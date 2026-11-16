@@ -1,0 +1,34 @@
+[
+  {
+    "id": 1,
+    "internshipId": 1,
+    "status": "Interview",
+    "appliedAt": "2026-11-12",
+    "notes": "Technical interview scheduled.",
+    "updatedAt": "2026-11-14"
+  },
+  {
+    "id": 2,
+    "internshipId": 2,
+    "status": "Applied",
+    "appliedAt": "2026-11-13",
+    "notes": "Waiting for a response.",
+    "updatedAt": "2026-11-13"
+  },
+  {
+    "id": 3,
+    "internshipId": 3,
+    "status": "Saved",
+    "appliedAt": "",
+    "notes": "Need to prepare my application.",
+    "updatedAt": "2026-11-15"
+  },
+  {
+    "id": 4,
+    "internshipId": 4,
+    "status": "Rejected",
+    "appliedAt": "2026-11-10",
+    "notes": "Application was unsuccessful.",
+    "updatedAt": "2026-11-15"
+  }
+]

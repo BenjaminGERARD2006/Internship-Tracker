@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "title": "Backend Developer Intern",
+    "company": "TechNova",
+    "location": "Paris, France",
+    "description": "Work on backend services and REST APIs using Python and PostgreSQL.",
+    "applicationUrl": "https://example.com/technova",
+    "createdAt": "2026-11-10"
+  },
+  {
+    "id": 2,
+    "title": "Full Stack Developer Intern",
+    "company": "WebSolutions",
+    "location": "Lyon, France",
+    "description": "Help develop web applications using React, Next.js and TypeScript.",
+    "applicationUrl": "https://example.com/websolutions",
+    "createdAt": "2026-11-11"
+  },
+  {
+    "id": 3,
+    "title": "Software Engineer Intern",
+    "company": "CodeWorks",
+    "location": "Remote",
+    "description": "Participate in software development, testing and code reviews.",
+    "applicationUrl": "https://example.com/codeworks",
+    "createdAt": "2026-11-12"
+  },
+  {
+    "id": 4,
+    "title": "Python Developer Intern",
+    "company": "DataBridge",
+    "location": "Paris, France",
+    "description": "Develop Python applications and work with databases and APIs.",
+    "applicationUrl": "https://example.com/databridge",
+    "createdAt": "2026-11-13"
+  }
+]
