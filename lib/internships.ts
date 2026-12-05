@@ -1,3 +1,5 @@
+import "server-only";
+
 import internships from "@/data/internships.json";
 import applications from "@/data/applications.json";
 
@@ -25,9 +27,7 @@ export async function getInternships(): Promise<Internship[]> {
   return internships;
 }
 
-export async function getInternship(
-  id: string
-): Promise<Internship | undefined> {
+export async function getInternship(id: string): Promise<Internship | undefined> {
   const all = await getInternships();
   return all.find((internship) => String(internship.id) === id);
 }
@@ -37,9 +37,7 @@ export async function getApplications(): Promise<Application[]> {
   return applications;
 }
 
-export async function getApplication(
-  id: string
-): Promise<Application | undefined> {
+export async function getApplication(id: string): Promise<Application | undefined> {
   const all = await getApplications();
   return all.find((application) => String(application.id) === id);
 }
