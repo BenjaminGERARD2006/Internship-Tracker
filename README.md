@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Internship Tracker
 
-## Getting Started
+A Next.js app for organising internship opportunities and tracking application progress. The internships list also lets each browser submit one vote per opportunity.
 
-First, run the development server:
+## Run locally
 
-```bash
+~~~bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+~~~
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Route | Purpose |
+| --- | --- |
+| / | Introduces the tracker |
+| /internships | Lists opportunities and lets visitors vote once per browser for each one |
+| /internships/[id] | Shows one internship |
+| /applications | Lists saved and submitted applications |
+| /applications/[id] | Shows an application's details |
 
-## Learn More
+The main navigation appears on every page. Application pages also share a nested section layout.
 
-To learn more about Next.js, take a look at the following resources:
+## Votes API
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Votes are stored in data/votes.json. The API returns JSON errors in one shape: { "error": { "code": "...", "message": "..." } }.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Method and endpoint | Request | Success response | Other statuses |
+| --- | --- | --- | --- |
+| GET /api/votes | Optional voterId query parameter | 200 with totals for every internship | 400 invalid voter ID; 500 storage/read error |
+| GET /api/votes?internshipId=1&voterId=... | Positive integer internship ID; optional UUID voter ID | 200 with that internship's count and whether this voter has voted | 400 invalid parameters; 404 internship not found; 500 storage/read error |
+| POST /api/votes | JSON containing internshipId and voterId | 201 when recorded; 200 if the same browser already voted | 400 malformed or invalid JSON; 404 internship not found; 500 storage/write error |
 
-## Deploy on Vercel
+A browser creates and stores a random UUID in local storage, then sends it as voterId. The API uses that ID to prevent duplicate votes for the same internship. This is a lightweight classroom feature, not an identity or abuse prevention system. JSON file writes are suitable for local development; production deployments that use read-only or ephemeral filesystems need persistent storage.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Try the API
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Get all vote totals:
+
+~~~bash
+curl -i http://localhost:3000/api/votes
+~~~
+
+Get one internship's total and your vote status:
+
+~~~bash
+curl -i "http://localhost:3000/api/votes?internshipId=1&voterId=11111111-1111-4111-8111-111111111111"
+~~~
+
+Cast a vote (first request returns 201; the same voter and internship return 200 without adding another vote):
+
+~~~bash
+curl -i -X POST http://localhost:3000/api/votes \
+  -H "Content-Type: application/json" \
+  -d '{"internshipId":1,"voterId":"11111111-1111-4111-8111-111111111111"}'
+~~~
+
+Check validation and not-found responses:
+
+~~~bash
+curl -i -X POST http://localhost:3000/api/votes \
+  -H "Content-Type: application/json" \
+  -d '{"internshipId":0,"voterId":"not-a-uuid"}'
+
+curl -i -X POST http://localhost:3000/api/votes \
+  -H "Content-Type: application/json" \
+  -d '{"internshipId":999,"voterId":"22222222-2222-4222-8222-222222222222"}'
+~~~
+
+## Verify
+
+~~~bash
+npm run lint
+npm run build
+~~~
+
+Then visit /internships, vote for an opportunity, refresh the page, and confirm the count and voted state remain visible. Use a new UUID to cast a second vote; repeating the same UUID should not increase the count.
