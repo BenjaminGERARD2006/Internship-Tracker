@@ -31,7 +31,7 @@ Votes are stored in data/votes.json. The API returns JSON errors in one shape: {
 | --- | --- | --- | --- |
 | GET /api/votes | Optional voterId query parameter | 200 with totals for every internship | 400 invalid voter ID; 500 storage/read error |
 | GET /api/votes?internshipId=1&voterId=... | Positive integer internship ID; optional UUID voter ID | 200 with that internship's count and whether this voter has voted | 400 invalid parameters; 404 internship not found; 500 storage/read error |
-| POST /api/votes | JSON containing internshipId and voterId | 201 when recorded; 200 if the same browser already voted | 400 malformed or invalid JSON; 404 internship not found; 500 storage/write error |
+| POST /api/votes | JSON containing internshipId and voterId | 201 when recorded; 200 if the same browser already voted | 400 malformed JSON or missing fields; 422 fields fail validation; 404 internship not found; 500 storage/write error |
 
 A browser creates and stores a random UUID in local storage, then sends it as voterId. The API uses that ID to prevent duplicate votes for the same internship. This is a lightweight classroom feature, not an identity or abuse prevention system. JSON file writes are suitable for local development; production deployments that use read-only or ephemeral filesystems need persistent storage.
 
@@ -60,6 +60,11 @@ curl -i -X POST http://localhost:3000/api/votes \
 Check validation and not-found responses:
 
 ~~~bash
+curl -i -X POST http://localhost:3000/api/votes \
+  -H "Content-Type: application/json" \
+  -d '{"internshipId":1}'
+
+# Valid JSON with invalid field values returns 422
 curl -i -X POST http://localhost:3000/api/votes \
   -H "Content-Type: application/json" \
   -d '{"internshipId":0,"voterId":"not-a-uuid"}'

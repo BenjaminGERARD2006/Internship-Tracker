@@ -1,7 +1,7 @@
 import { getInternship } from "@/lib/internships";
 import { castVote, getVoteSummaries } from "@/lib/votes";
 
-type ApiErrorCode = "INVALID_REQUEST" | "INTERNSHIP_NOT_FOUND" | "INTERNAL_ERROR";
+type ApiErrorCode = "INVALID_REQUEST" | "VALIDATION_ERROR" | "INTERNSHIP_NOT_FOUND" | "INTERNAL_ERROR";
 
 function apiError(code: ApiErrorCode, message: string, status: number) {
   return Response.json({ error: { code, message } }, { status });
@@ -60,13 +60,20 @@ export async function POST(request: Request) {
 
   if (
     typeof body !== "object" || body === null ||
-    !("internshipId" in body) || !("voterId" in body) ||
-    !isPositiveInteger(body.internshipId) || !isValidVoterId(body.voterId)
+    !("internshipId" in body) || !("voterId" in body)
   ) {
     return apiError(
       "INVALID_REQUEST",
-      "Provide a positive internshipId and a UUID voterId.",
+      "Request body must include internshipId and voterId.",
       400
+    );
+  }
+
+  if (!isPositiveInteger(body.internshipId) || !isValidVoterId(body.voterId)) {
+    return apiError(
+      "VALIDATION_ERROR",
+      "internshipId must be a positive integer and voterId must be a UUID.",
+      422
     );
   }
 
