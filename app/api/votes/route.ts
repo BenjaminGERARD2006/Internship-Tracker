@@ -1,15 +1,6 @@
-import { getInternship } from "@/lib/internships";
+import { getInternship, parseId } from "@/lib/internships";
+import { apiError } from "@/lib/api-response";
 import { castVote, getVoteSummaries } from "@/lib/votes";
-
-type ApiErrorCode = "INVALID_REQUEST" | "VALIDATION_ERROR" | "INTERNSHIP_NOT_FOUND" | "INTERNAL_ERROR";
-
-function apiError(code: ApiErrorCode, message: string, status: number) {
-  return Response.json({ error: { code, message } }, { status });
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
 
 function isValidVoterId(value: unknown): value is string {
   return typeof value === "string" &&
@@ -17,36 +8,26 @@ function isValidVoterId(value: unknown): value is string {
 }
 
 export async function GET(request: Request) {
+  const searchParams = new URL(request.url).searchParams;
+  const internshipIdValue = searchParams.get("internshipId");
+  const voterId = searchParams.get("voterId");
+  if (internshipIdValue !== null && !parseId(internshipIdValue)) {
+    return apiError(400, "INVALID_REQUEST", "internshipId must be a positive integer.");
+  }
+  if (voterId !== null && !isValidVoterId(voterId)) {
+    return apiError(400, "INVALID_REQUEST", "voterId must be a UUID.");
+  }
+
   try {
-    const searchParams = new URL(request.url).searchParams;
-    const internshipIdValue = searchParams.get("internshipId");
-    const voterIdValue = searchParams.get("voterId");
-
-    if (internshipIdValue !== null && !/^[1-9]\d*$/.test(internshipIdValue)) {
-      return apiError("INVALID_REQUEST", "internshipId must be a positive integer.", 400);
-    }
-    if (voterIdValue !== null && !isValidVoterId(voterIdValue)) {
-      return apiError("INVALID_REQUEST", "voterId must be a UUID.", 400);
-    }
-
-    if (internshipIdValue !== null) {
-      const internship = await getInternship(internshipIdValue);
-      if (!internship) {
-        return apiError("INTERNSHIP_NOT_FOUND", "The requested internship does not exist.", 404);
-      }
-    }
-
-    const summaries = await getVoteSummaries(voterIdValue ?? undefined);
-    if (internshipIdValue !== null) {
-      const vote = summaries.find((summary) => summary.internshipId === Number(internshipIdValue));
-      if (!vote) {
-        return apiError("INTERNSHIP_NOT_FOUND", "The requested internship does not exist.", 404);
-      }
-      return Response.json({ vote });
-    }
-    return Response.json({ votes: summaries });
+    const summaries = await getVoteSummaries(voterId ?? undefined);
+    if (internshipIdValue === null) return Response.json({ votes: summaries });
+    const internship = await getInternship(internshipIdValue);
+    if (!internship) return apiError(404, "INTERNSHIP_NOT_FOUND", "Internship not found.");
+    const vote = summaries.find((summary) => summary.internshipId === internship.id);
+    if (!vote) return apiError(404, "INTERNSHIP_NOT_FOUND", "Internship not found.");
+    return Response.json({ vote });
   } catch {
-    return apiError("INTERNAL_ERROR", "Votes could not be loaded. Please try again.", 500);
+    return apiError(500, "INTERNAL_ERROR", "Votes could not be loaded.");
   }
 }
 
@@ -55,45 +36,35 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return apiError("INVALID_REQUEST", "Request body must be valid JSON.", 400);
+    return apiError(400, "INVALID_JSON", "Request body must be valid JSON.");
   }
 
-  if (
-    typeof body !== "object" || body === null ||
-    !("internshipId" in body) || !("voterId" in body)
-  ) {
-    return apiError(
-      "INVALID_REQUEST",
-      "Request body must include internshipId and voterId.",
-      400
-    );
+  const fields: Record<string, string> = {};
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return apiError(422, "VALIDATION_ERROR", "Fix the highlighted fields.", {
+      body: "Provide a JSON object.",
+    });
   }
-
-  if (!isPositiveInteger(body.internshipId) || !isValidVoterId(body.voterId)) {
-    return apiError(
-      "VALIDATION_ERROR",
-      "internshipId must be a positive integer and voterId must be a UUID.",
-      422
-    );
+  const input = body as Record<string, unknown>;
+  if (!Number.isSafeInteger(input.internshipId) || Number(input.internshipId) < 1) {
+    fields.internshipId = "Choose an internship.";
+  }
+  if (!isValidVoterId(input.voterId)) fields.voterId = "A valid voter UUID is required.";
+  if (Object.keys(fields).length) {
+    return apiError(422, "VALIDATION_ERROR", "Fix the highlighted fields.", fields);
   }
 
   try {
-    const internship = await getInternship(String(body.internshipId));
-    if (!internship) {
-      return apiError("INTERNSHIP_NOT_FOUND", "The requested internship does not exist.", 404);
-    }
-
-    const result = await castVote(body.internshipId, body.voterId);
+    const result = await castVote(input.internshipId as number, input.voterId as string);
+    if (!result) return apiError(404, "INTERNSHIP_NOT_FOUND", "Internship not found.");
     return Response.json(
       {
         vote: result.vote,
-        message: result.created
-          ? "Your vote was recorded."
-          : "You have already voted for this internship.",
+        message: result.created ? "Your vote was recorded." : "You have already voted for this internship.",
       },
-      { status: result.created ? 201 : 200 }
+      { status: result.created ? 201 : 200 },
     );
   } catch {
-    return apiError("INTERNAL_ERROR", "Your vote could not be saved. Please try again.", 500);
+    return apiError(500, "INTERNAL_ERROR", "Your vote could not be saved.");
   }
 }
