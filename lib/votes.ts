@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import "server-only";
-import { getInternships } from "@/lib/internships";
+
+import { prisma } from "@/lib/prisma";
+import { hasPrismaCode } from "@/lib/internships";
 
 export type VoteSummary = {
   internshipId: number;
@@ -10,80 +9,50 @@ export type VoteSummary = {
   hasVoted: boolean;
 };
 
-type Vote = {
-  id: string;
-  internshipId: number;
-  voterId: string;
-  createdAt: string;
-};
-
-const votesFile = join(process.cwd(), "data", "votes.json");
-let writeQueue: Promise<void> = Promise.resolve();
-
-async function readVotes(): Promise<Vote[]> {
-  const content = await readFile(votesFile, "utf8");
-  const parsed: unknown = JSON.parse(content);
-  if (!Array.isArray(parsed)) throw new Error("Vote storage must contain a JSON array.");
-  return parsed as Vote[];
-}
-
-function summarizeVotes(votes: Vote[], internshipId: number, voterId?: string): VoteSummary {
-  const internshipVotes = votes.filter((vote) => vote.internshipId === internshipId);
-  return {
-    internshipId,
-    votes: internshipVotes.length,
-    hasVoted: voterId ? internshipVotes.some((vote) => vote.voterId === voterId) : false,
-  };
-}
-
-async function updateVotes<T>(
-  update: (votes: Vote[]) => { votes: Vote[]; result: T }
-): Promise<T> {
-  const operation = writeQueue.then(async () => {
-    const currentVotes = await readVotes();
-    const { votes, result } = update(currentVotes);
-    const temporaryFile = votesFile + "." + randomUUID() + ".tmp";
-    try {
-      await writeFile(temporaryFile, JSON.stringify(votes, null, 2) + "\n", "utf8");
-      await rename(temporaryFile, votesFile);
-    } catch (error) {
-      await unlink(temporaryFile).catch(() => undefined);
-      throw error;
-    }
-    return result;
-  });
-
-  writeQueue = operation.then(() => undefined, () => undefined);
-  return operation;
-}
-
 export async function getVoteSummaries(voterId?: string): Promise<VoteSummary[]> {
-  const [internships, votes] = await Promise.all([getInternships(), readVotes()]);
-  return internships.map((internship) => summarizeVotes(votes, internship.id, voterId));
+  const rows = await prisma.internship.findMany({
+    orderBy: { id: "asc" },
+    select: {
+      id: true,
+      voteCount: true,
+      votes: voterId ? { where: { voterId }, select: { id: true } } : false,
+    },
+  });
+  return rows.map((row) => ({
+    internshipId: row.id,
+    votes: row.voteCount,
+    hasVoted: voterId ? row.votes.length > 0 : false,
+  }));
 }
 
 export async function castVote(
   internshipId: number,
-  voterId: string
-): Promise<{ created: boolean; vote: VoteSummary }> {
-  return updateVotes<{ created: boolean; vote: VoteSummary }>((votes) => {
-    const alreadyVoted = votes.some(
-      (vote) => vote.internshipId === internshipId && vote.voterId === voterId
-    );
-    if (alreadyVoted) {
+  voterId: string,
+): Promise<{ created: boolean; vote: VoteSummary } | undefined> {
+  try {
+    const vote = await prisma.$transaction(async (tx) => {
+      await tx.vote.create({ data: { internshipId, voterId } });
+      const internship = await tx.internship.update({
+        where: { id: internshipId },
+        data: { voteCount: { increment: 1 } },
+        select: { voteCount: true },
+      });
       return {
-        votes,
-        result: { created: false, vote: summarizeVotes(votes, internshipId, voterId) },
+        internshipId,
+        votes: internship.voteCount,
+        hasVoted: true,
       };
+    });
+    return { created: true, vote };
+  } catch (err) {
+    if (hasPrismaCode(err, "P2003")) return undefined;
+    if (hasPrismaCode(err, "P2002")) {
+      const summary = (await getVoteSummaries(voterId)).find(
+        (item) => item.internshipId === internshipId,
+      );
+      return summary ? { created: false, vote: summary } : undefined;
     }
-
-    const updatedVotes = [
-      ...votes,
-      { id: randomUUID(), internshipId, voterId, createdAt: new Date().toISOString() },
-    ];
-    return {
-      votes: updatedVotes,
-      result: { created: true, vote: summarizeVotes(updatedVotes, internshipId, voterId) },
-    };
-  });
+    if (hasPrismaCode(err, "P2025")) return undefined;
+    throw err;
+  }
 }
