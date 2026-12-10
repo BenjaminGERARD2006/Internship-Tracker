@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Internship {
+  id             Int           @id @default(autoincrement())
+  title          String
+  company        String
+  location       String
+  description    String
+  applicationUrl String
+  createdAt      DateTime      @default(now())
+  voteCount      Int           @default(0)
+  applications   Application[]
+  votes          Vote[]
+}
+
+model Application {
+  id           Int        @id @default(autoincrement())
+  internshipId Int        @unique
+  status       String
+  appliedAt    String     @default("")
+  notes        String     @default("")
+  updatedAt    DateTime   @updatedAt
+  internship   Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model Vote {
+  id           Int        @id @default(autoincrement())
+  internshipId Int
+  voterId      String
+  createdAt    DateTime   @default(now())
+  internship   Internship @relation(fields: [internshipId], references: [id], onDelete: Cascade)
+
+  @@unique([internshipId, voterId])
+  @@index([internshipId])
+}
