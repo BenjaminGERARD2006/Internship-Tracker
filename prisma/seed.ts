@@ -47,8 +47,14 @@ async function main() {
     })),
   });
   await prisma.vote.createMany({
-    data: votes.map(({ id: _id, ...vote }) => ({ ...vote, createdAt: new Date(vote.createdAt) })),
+    data: votes.map((vote) => ({
+      internshipId: vote.internshipId,
+      voterId: vote.voterId,
+      createdAt: new Date(vote.createdAt),
+    })),
   });
+  await prisma.$queryRaw`SELECT setval(pg_get_serial_sequence('"Application"', 'id'), (SELECT MAX(id) FROM "Application"))`;
+  await prisma.$queryRaw`SELECT setval(pg_get_serial_sequence('"Vote"', 'id'), (SELECT COALESCE(MAX(id), 1) FROM "Vote"), (SELECT COUNT(*) > 0 FROM "Vote"))`;
   console.log(`Seeded ${internships.length} internships, ${applications.length} applications, ${votes.length} votes`);
 }
 

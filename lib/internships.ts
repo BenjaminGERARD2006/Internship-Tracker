@@ -40,7 +40,15 @@ function toInternship(row: {
   id: number; title: string; company: string; location: string;
   description: string; applicationUrl: string; createdAt: Date;
 }): Internship {
-  return { ...row, createdAt: row.createdAt.toISOString().slice(0, 10) };
+  return {
+    id: row.id,
+    title: row.title,
+    company: row.company,
+    location: row.location,
+    description: row.description,
+    applicationUrl: row.applicationUrl,
+    createdAt: row.createdAt.toISOString().slice(0, 10),
+  };
 }
 
 function toApplication(row: {
