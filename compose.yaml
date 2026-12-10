@@ -1,0 +1,16 @@
+﻿services:
+  db:
+    image: postgres:17-alpine
+    container_name: internship-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: internship
+      POSTGRES_PASSWORD: internship
+      POSTGRES_DB: internship
+    ports:
+      - "5432:5432"
+    volumes:
+      - internship-postgres:/var/lib/postgresql/data
+
+volumes:
+  internship-postgres:
